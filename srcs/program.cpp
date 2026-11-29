@@ -60,7 +60,7 @@ static VkPresentModeKHR	chooseSwapChainPresentMode(std::vector<VkPresentModeKHR>
 static VkExtent2D	chooseSwapChainExtent(VkSurfaceCapabilitiesKHR const & capabilities, GLFWwindow * window) {
 	if (capabilities.currentExtent.width != UINT32_MAX)
 		return (capabilities.currentExtent);
-	
+
 	VkExtent2D	extent;
 	int			width;
 	int			height;
@@ -1268,9 +1268,22 @@ void	Program::recordCommandBuffers() {
 	}
 }
 
+void	Program::createRenderFinishedSemaphore() {
+	renderFinishedSemaphores.resize(swapChainImages.size(), VK_NULL_HANDLE);
+
+	VkSemaphoreCreateInfo	semaphoreCreateInfo{};
+
+	semaphoreCreateInfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
+
+	for (VkSemaphore & semaphore : renderFinishedSemaphores) {
+		if (vkCreateSemaphore(device, &semaphoreCreateInfo, nullptr, &semaphore)
+			!= VK_SUCCESS)
+			throw std::runtime_error("Failed to create semaphore");
+	}
+}
+
 void	Program::createSyncObjects() {
 	imageAvailableSemaphores.resize(MAX_FRAMES_IN_FLIGHT, VK_NULL_HANDLE);
-	renderFinishedSemaphores.resize(swapChainImages.size(), VK_NULL_HANDLE);
 	inFlightFences.resize(MAX_FRAMES_IN_FLIGHT, VK_NULL_HANDLE);
 
 	VkSemaphoreCreateInfo	semaphoreCreateInfo{};
@@ -1278,12 +1291,6 @@ void	Program::createSyncObjects() {
 	semaphoreCreateInfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
 
 	for (VkSemaphore & semaphore : imageAvailableSemaphores) {
-		if (vkCreateSemaphore(device, &semaphoreCreateInfo, nullptr, &semaphore)
-			!= VK_SUCCESS)
-			throw std::runtime_error("Failed to create semaphore");
-	}
-
-	for (VkSemaphore & semaphore : renderFinishedSemaphores) {
 		if (vkCreateSemaphore(device, &semaphoreCreateInfo, nullptr, &semaphore)
 			!= VK_SUCCESS)
 			throw std::runtime_error("Failed to create semaphore");
@@ -1299,6 +1306,8 @@ void	Program::createSyncObjects() {
 			!= VK_SUCCESS)
 			throw std::runtime_error("Failed to create fence");
 	}
+
+	createRenderFinishedSemaphore();
 }
 
 void	Program::cleanupSwapChain() {
@@ -1335,7 +1344,8 @@ void	Program::cleanupSwapChain() {
 }
 
 void	Program::recreateSwapChain() {
-
+	if (vkDeviceWaitIdle(device) != VK_SUCCESS)
+		throw std::runtime_error("Fail to wait for device idle");
 }
 
 void	Program::drawFrame() {
