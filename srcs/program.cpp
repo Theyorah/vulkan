@@ -1313,7 +1313,7 @@ void	Program::cleanupSwapChain() {
 	graphicsPipeline = VK_NULL_HANDLE;
 	vkDestroyRenderPass(device, renderPass, nullptr);
 	renderPass = VK_NULL_HANDLE;
-	for (size_t i = 0; i < swapChainImages.size(); ++i) {
+	for (size_t i = 0; i < depthImages.size(); ++i) {
 		vkDestroyImageView(device, depthImageViews[i], nullptr);
 		vkDestroyImage(device, depthImages[i], nullptr);
 		vkFreeMemory(device, depthImageMemories[i], nullptr);
@@ -1327,6 +1327,7 @@ void	Program::cleanupSwapChain() {
 	swapChainImageViews.clear();
 	vkDestroySwapchainKHR(device, swapChain, nullptr);
 	swapChain = VK_NULL_HANDLE;
+	swapChainImages.clear();
 	for (VkSemaphore const & semaphore : renderFinishedSemaphores) {
 		vkDestroySemaphore(device, semaphore, nullptr);
 	}
@@ -1334,7 +1335,7 @@ void	Program::cleanupSwapChain() {
 }
 
 void	Program::recreateSwapChain() {
-	
+
 }
 
 void	Program::drawFrame() {
