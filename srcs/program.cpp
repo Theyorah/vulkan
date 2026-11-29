@@ -1300,3 +1300,50 @@ void	Program::createSyncObjects() {
 			throw std::runtime_error("Failed to create fence");
 	}
 }
+
+void	Program::cleanupSwapChain() {
+	vkFreeCommandBuffers(device, commandPool,
+		static_cast<uint32_t>(commandBuffers.size()), commandBuffers.data());
+	commandBuffers.clear();
+	for (VkFramebuffer const & frameBuffer : frameBuffers) {
+		vkDestroyFramebuffer(device, frameBuffer, nullptr);
+	}
+	frameBuffers.clear();
+	vkDestroyPipeline(device, graphicsPipeline, nullptr);
+	graphicsPipeline = VK_NULL_HANDLE;
+	vkDestroyRenderPass(device, renderPass, nullptr);
+	renderPass = VK_NULL_HANDLE;
+	for (size_t i = 0; i < swapChainImages.size(); ++i) {
+		vkDestroyImageView(device, depthImageViews[i], nullptr);
+		vkDestroyImage(device, depthImages[i], nullptr);
+		vkFreeMemory(device, depthImageMemories[i], nullptr);
+	}
+	depthImageViews.clear();
+	depthImages.clear();
+	depthImageMemories.clear();
+	for (VkImageView const & imageView : swapChainImageViews) {
+		vkDestroyImageView(device, imageView, nullptr);
+	}
+	swapChainImageViews.clear();
+	vkDestroySwapchainKHR(device, swapChain, nullptr);
+	swapChain = VK_NULL_HANDLE;
+	for (VkSemaphore const & semaphore : renderFinishedSemaphores) {
+		vkDestroySemaphore(device, semaphore, nullptr);
+	}
+	renderFinishedSemaphores.clear();
+}
+
+void	Program::recreateSwapChain() {
+	
+}
+
+void	Program::drawFrame() {
+	if (vkWaitForFences(device, 1, &inFlightFences[currentFrame], VK_TRUE, UINT64_MAX)
+		!= VK_SUCCESS)
+		throw std::runtime_error("Failed to wait for fences");
+
+	uint32_t	imageIndex;
+	VkResult	result;
+	result = vkAcquireNextImageKHR(device, swapChain, UINT64_MAX,
+		imageAvailableSemaphores[currentFrame], VK_NULL_HANDLE, &imageIndex);
+}

@@ -61,6 +61,9 @@ private:
 	void							createIndexBuffer();
 	void							recordCommandBuffers();
 	void							createSyncObjects();
+	void							cleanupSwapChain();
+	void							recreateSwapChain();
+	void							drawFrame();
 
 	GLFWwindow *					window;
 	static int constexpr			WIDTH = 800;
