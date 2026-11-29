@@ -1268,7 +1268,7 @@ void	Program::recordCommandBuffers() {
 	}
 }
 
-void	Program::createRenderFinishedSemaphore() {
+void	Program::createRenderFinishedSemaphores() {
 	renderFinishedSemaphores.resize(swapChainImages.size(), VK_NULL_HANDLE);
 
 	VkSemaphoreCreateInfo	semaphoreCreateInfo{};
@@ -1307,7 +1307,7 @@ void	Program::createSyncObjects() {
 			throw std::runtime_error("Failed to create fence");
 	}
 
-	createRenderFinishedSemaphore();
+	createRenderFinishedSemaphores();
 }
 
 void	Program::cleanupSwapChain() {

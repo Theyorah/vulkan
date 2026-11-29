@@ -60,7 +60,7 @@ private:
 	void							createVertexBuffer();
 	void							createIndexBuffer();
 	void							recordCommandBuffers();
-	void							createRenderFinishedSemaphore();
+	void							createRenderFinishedSemaphores();
 	void							createSyncObjects();
 	void							cleanupSwapChain();
 	void							recreateSwapChain();
