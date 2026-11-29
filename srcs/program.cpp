@@ -1344,8 +1344,28 @@ void	Program::cleanupSwapChain() {
 }
 
 void	Program::recreateSwapChain() {
+	int	width = 0;
+	int	height = 0;
+
+	while (true) {
+		glfwGetFramebufferSize(window, &width, &height);
+		if (width != 0 && height != 0) break ;
+		glfwWaitEvents();
+	}
+
 	if (vkDeviceWaitIdle(device) != VK_SUCCESS)
 		throw std::runtime_error("Fail to wait for device idle");
+
+	cleanupSwapChain();
+	createSwapChain();
+	createImageViews();
+	createRenderPass();
+	createGraphicsPipeline();
+	createDepthRessources();
+	createFrameBuffers();
+	createCommandBuffers();
+	recordCommandBuffers();
+	createRenderFinishedSemaphores();
 }
 
 void	Program::drawFrame() {
