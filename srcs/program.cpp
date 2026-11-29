@@ -337,6 +337,7 @@ void	Program::run() {
 void	Program::mainLoop() {
 	while (!glfwWindowShouldClose(window)) {
 		glfwPollEvents();
+		drawFrame();
 	}
 }
 
@@ -1373,8 +1374,59 @@ void	Program::drawFrame() {
 		!= VK_SUCCESS)
 		throw std::runtime_error("Failed to wait for fences");
 
-	uint32_t	imageIndex;
-	VkResult	result;
+	uint32_t				imageIndex;
+	VkResult				result;
 	result = vkAcquireNextImageKHR(device, swapChain, UINT64_MAX,
 		imageAvailableSemaphores[currentFrame], VK_NULL_HANDLE, &imageIndex);
+	if (result == VK_ERROR_OUT_OF_DATE_KHR) {
+		recreateSwapChain();
+		return ;
+	} else if (result != VK_SUBOPTIMAL_KHR && result != VK_SUCCESS) {
+		throw std::runtime_error("Failed to acquire a swapchain image");
+	}
+
+	VkSubmitInfo			submitInfo{};
+	VkPipelineStageFlags	waitDstStageMask
+	= VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+	
+	submitInfo.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
+	submitInfo.waitSemaphoreCount = 1;
+	submitInfo.pWaitSemaphores = &imageAvailableSemaphores[currentFrame];
+	submitInfo.pWaitDstStageMask = &waitDstStageMask;
+	submitInfo.commandBufferCount = 1;
+	submitInfo.pCommandBuffers = &commandBuffers[imageIndex];
+	submitInfo.signalSemaphoreCount = 1;
+	submitInfo.pSignalSemaphores = &renderFinishedSemaphores[imageIndex];
+	
+	if (vkResetFences(device, 1, &inFlightFences[currentFrame])
+		!= VK_SUCCESS)
+		throw std::runtime_error("Failed to reset fence");
+	
+	if (vkQueueSubmit(graphicsQueue, 1, &submitInfo, inFlightFences[currentFrame])
+		!= VK_SUCCESS)
+		throw std::runtime_error("Failed to submit command buffer to queue");
+
+	VkPresentInfoKHR		presentInfo{};
+	VkResult				presentResult;
+
+	presentInfo.sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR;
+	presentInfo.waitSemaphoreCount = 1;
+	presentInfo.pWaitSemaphores = &renderFinishedSemaphores[imageIndex];
+	presentInfo.swapchainCount = 1;
+	presentInfo.pSwapchains = &swapChain;
+	presentInfo.pImageIndices = &imageIndex;
+
+	presentResult = vkQueuePresentKHR(presentQueue, &presentInfo);
+
+	if (presentResult != VK_SUCCESS
+		&& presentResult != VK_SUBOPTIMAL_KHR
+		&& presentResult != VK_ERROR_OUT_OF_DATE_KHR)
+		throw std::runtime_error("Failed to present swapchain image");
+
+	if (presentResult == VK_SUBOPTIMAL_KHR
+		|| presentResult == VK_ERROR_OUT_OF_DATE_KHR
+		|| result == VK_SUBOPTIMAL_KHR)
+		recreateSwapChain();
+
+	currentFrame = (currentFrame + 1) % MAX_FRAMES_IN_FLIGHT;
 }
