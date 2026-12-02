@@ -6,7 +6,8 @@ CXXFLAGS =		-Wall -Wextra -Werror
 LIBS =			-lvulkan -lglfw
 
 SRCS =			srcs/main.cpp \
-				srcs/program.cpp
+				srcs/program.cpp \
+				srcs/math.cpp
 
 OBJS =			${SRCS:.cpp=.o}
 

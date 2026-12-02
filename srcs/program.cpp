@@ -1,5 +1,4 @@
 #include "program.hpp"
-#include <cstdint>
 #include <stdexcept>
 #include <cstring>
 #include <vulkan/vulkan_core.h>
@@ -777,8 +776,8 @@ void	Program::createGraphicsPipeline() {
 
 	viewport.x = 0;
 	viewport.y = 0;
-	viewport.width = swapChainExtent.width;
-	viewport.height = swapChainExtent.height;
+	viewport.width = static_cast<float>(swapChainExtent.width);
+	viewport.height = static_cast<float>(swapChainExtent.height);
 	viewport.minDepth = 0.0;
 	viewport.maxDepth = 1.0;
 
