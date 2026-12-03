@@ -1,4 +1,5 @@
 #include "program.hpp"
+#include "math.hpp"
 #include <stdexcept>
 #include <cstring>
 #include <vulkan/vulkan_core.h>
@@ -832,9 +833,17 @@ void	Program::createGraphicsPipeline() {
 	depthStencilStateCreateInfo.depthBoundsTestEnable = VK_FALSE;
 	depthStencilStateCreateInfo.stencilTestEnable = VK_FALSE;
 
+	VkPushConstantRange						pushConstantRange{};
+
+	pushConstantRange.stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
+	pushConstantRange.offset = 0;
+	pushConstantRange.size = sizeof(Mat4);
+
 	VkPipelineLayoutCreateInfo				layoutCreateInfo{};
 
 	layoutCreateInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
+	layoutCreateInfo.pushConstantRangeCount = 1;
+	layoutCreateInfo.pPushConstantRanges = &pushConstantRange;
 	
 	if (vkCreatePipelineLayout(device, &layoutCreateInfo, nullptr, &pipelineLayout)
 		!= VK_SUCCESS)
@@ -1211,6 +1220,11 @@ void	Program::createIndexBuffer() {
 }
 
 void	Program::recordCommandBuffers() {
+	Mat4	model = modelMatrix(
+		0.0f, 0.0f, 0.0f,
+		0.0f, 0.0f, 0.0f,
+		1.0f, 1.0f, 1.0f
+	);
 	for (size_t i = 0; i < commandBuffers.size(); ++i) {
 		VkCommandBufferBeginInfo	beginInfo{};
 
@@ -1240,6 +1254,8 @@ void	Program::recordCommandBuffers() {
 			&renderPassBeginInfo, VK_SUBPASS_CONTENTS_INLINE);
 		vkCmdBindPipeline(commandBuffers[i],
 			VK_PIPELINE_BIND_POINT_GRAPHICS, graphicsPipeline);
+		vkCmdPushConstants(commandBuffers[i], pipelineLayout,
+			VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(Mat4), &model);
 		VkDeviceSize				offset = 0;
 		vkCmdBindVertexBuffers(commandBuffers[i], 0, 1, &vertexBuffer, &offset);
 		vkCmdBindIndexBuffer(commandBuffers[i], indexBuffer, 0, VK_INDEX_TYPE_UINT32);
