@@ -70,6 +70,8 @@ private:
 	static int constexpr			WIDTH = 800;
 	static int constexpr			HEIGHT = 600;
 
+	static float constexpr			PI = 3.1415927f;
+
 	static uint32_t constexpr		MAX_FRAMES_IN_FLIGHT = 2;
 
     #ifdef NDEBUG

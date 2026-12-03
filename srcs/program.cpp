@@ -229,7 +229,7 @@ Program::Program() {
 		{-1, 1, 0}
 	};
 	indices = {
-		0, 2, 1
+		0, 1, 2
 	};
 	currentFrame = 0;
 }
@@ -1221,10 +1221,22 @@ void	Program::createIndexBuffer() {
 
 void	Program::recordCommandBuffers() {
 	Mat4	model = modelMatrix(
-		0.0f, 0.0f, 0.0f,
-		0.0f, 0.0f, 0.0f,
+		0.0f, 0.0f, -5.0f,
+		PI / 4.0f, 0.0f, 0.0f,
 		1.0f, 1.0f, 1.0f
 	);
+	Mat4	view = viewMatrix(
+		0.0f, 0.0f, 0.0f,
+		0.0f, 0.0f, 0.0f
+	);
+	Mat4	projection = projectionMatrix(
+		PI / 4,
+		static_cast<float>(swapChainExtent.width)
+		/ static_cast<float>(swapChainExtent.height),
+		0.1f,
+		100.0f
+	);
+	Mat4	mvp = multiplyMatrix(projection, multiplyMatrix(view, model));
 	for (size_t i = 0; i < commandBuffers.size(); ++i) {
 		VkCommandBufferBeginInfo	beginInfo{};
 
@@ -1255,7 +1267,7 @@ void	Program::recordCommandBuffers() {
 		vkCmdBindPipeline(commandBuffers[i],
 			VK_PIPELINE_BIND_POINT_GRAPHICS, graphicsPipeline);
 		vkCmdPushConstants(commandBuffers[i], pipelineLayout,
-			VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(Mat4), &model);
+			VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(Mat4), &mvp);
 		VkDeviceSize				offset = 0;
 		vkCmdBindVertexBuffers(commandBuffers[i], 0, 1, &vertexBuffer, &offset);
 		vkCmdBindIndexBuffer(commandBuffers[i], indexBuffer, 0, VK_INDEX_TYPE_UINT32);

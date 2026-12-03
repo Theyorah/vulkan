@@ -20,7 +20,14 @@ Mat4	scalingMatrix(float x, float y, float z);
 Mat4	rotationXMatrix(float angle);
 Mat4	rotationYMatrix(float angle);
 Mat4	rotationZMatrix(float angle);
-Mat4	modelMatrix(float tx, float ty, float tz, float rx,
-	float ry, float rz, float sx, float sy, float sz);
-
+Mat4	modelMatrix(
+	float tx, float ty, float tz,
+	float rx, float ry, float rz,
+	float sx, float sy, float sz
+);
+Mat4	viewMatrix(
+	float tx, float ty, float tz,
+	float rx, float ry, float rz
+);
+Mat4	projectionMatrix(float fov, float aspect, float near, float far);
 #endif

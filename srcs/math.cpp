@@ -97,3 +97,27 @@ Mat4	modelMatrix(float tx, float ty, float tz, float rx, float ry, float rz, flo
 
 	return (matrix);
 }
+
+Mat4	viewMatrix(float tx, float ty, float tz, float rx, float ry, float rz) {
+	Mat4	matrix{};
+
+	matrix = multiplyMatrix(rotationZMatrix(-rz), translationMatrix(-tx, -ty, -tz));
+	matrix = multiplyMatrix(rotationYMatrix(-ry), matrix);
+	matrix = multiplyMatrix(rotationXMatrix(-rx), matrix);
+
+	return (matrix);
+}
+
+Mat4	projectionMatrix(float fov, float aspect, float near, float far) {
+	Mat4	matrix{};
+
+	float halfHeight = std::tan(fov / 2);
+	float halfWidth = halfHeight * aspect;
+	matrix.pos(0, 0) = 1.0f / halfWidth;
+	matrix.pos(1, 1) = -1.0f / halfHeight;
+	matrix.pos(2, 2) = far / (near - far);
+	matrix.pos(3, 2) = (near * far) / (near - far);
+	matrix.pos(2, 3) = -1;
+
+	return (matrix);
+}
