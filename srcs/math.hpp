@@ -22,7 +22,7 @@ Mat4	rotationYMatrix(float angle);
 Mat4	rotationZMatrix(float angle);
 Mat4	modelMatrix(
 	float tx, float ty, float tz,
-	float rx, float ry, float rz,
+	Mat4 rotation,
 	float sx, float sy, float sz
 );
 Mat4	viewMatrix(

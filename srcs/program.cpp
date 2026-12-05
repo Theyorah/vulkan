@@ -1,5 +1,4 @@
-#include "program.hpp"
-#include "math.hpp"
+#include "program.hpp"	
 #include <stdexcept>
 #include <cstring>
 #include <vulkan/vulkan_core.h>
@@ -224,14 +223,29 @@ Program::Program() {
 	indexBuffer = VK_NULL_HANDLE;
 	indexBufferMemory = VK_NULL_HANDLE;
 	vertices = {
-		{0, 0, 0},
-		{1, 1, 0},
-		{-1, 1, 0}
+		{ -0.5f, -0.5f,  0.5f },
+		{  0.5f, -0.5f,  0.5f },
+		{  0.5f,  0.5f,  0.5f },
+		{ -0.5f,  0.5f,  0.5f },
+		{ -0.5f, -0.5f, -0.5f },
+		{  0.5f, -0.5f, -0.5f },
+		{  0.5f,  0.5f, -0.5f },
+		{ -0.5f,  0.5f, -0.5f }
 	};
+
 	indices = {
-		0, 1, 2
+		0, 1, 2, 2, 3, 0,
+		5, 4, 7, 7, 6, 5,
+		4, 0, 3, 3, 7, 4,
+		1, 5, 6, 6, 2, 1,
+		3, 2, 6, 6, 7, 3,
+		4, 5, 1, 1, 0, 4
 	};
 	currentFrame = 0;
+	rotation = identityMatrix();
+	translationX = 0.0f;
+	translationY = 0.0f;
+	translationZ = 0.0f;
 }
 
 Program::~Program() {
@@ -319,8 +333,18 @@ void	Program::run() {
 }
 
 void	Program::mainLoop() {
+	double	currentTime;
+	double	previousTime;
+	float	deltaTime;
+
+	previousTime = glfwGetTime();
 	while (!glfwWindowShouldClose(window)) {
 		glfwPollEvents();
+		currentTime = glfwGetTime();
+		deltaTime = static_cast<float>(currentTime - previousTime);
+		previousTime = currentTime;
+		updateRotation(deltaTime);
+		updateTranslation(deltaTime);
 		drawFrame();
 	}
 }
@@ -352,7 +376,6 @@ void	Program::initVulkan() {
 	createCommandBuffers();
 	createVertexBuffer();
 	createIndexBuffer();
-	recordCommandBuffers();
 	createSyncObjects();
 }
 
@@ -518,6 +541,7 @@ void	Program::createSwapChain() {
 	swapChainImages.resize(image, VK_NULL_HANDLE);
 	if (vkGetSwapchainImagesKHR(device, swapChain, &image, swapChainImages.data()) != VK_SUCCESS)
 		throw std::runtime_error("Failed to query swapchain images");
+	imagesInFlight.assign(swapChainImages.size(), VK_NULL_HANDLE);
 }
 
 void	Program::createImageViews() {
@@ -1219,65 +1243,49 @@ void	Program::createIndexBuffer() {
 	vkFreeMemory(device, stagingBufferMemory, nullptr);
 }
 
-void	Program::recordCommandBuffers() {
-	Mat4	model = modelMatrix(
-		0.0f, 0.0f, -5.0f,
-		PI / 4.0f, 0.0f, 0.0f,
-		1.0f, 1.0f, 1.0f
-	);
-	Mat4	view = viewMatrix(
-		0.0f, 0.0f, 0.0f,
-		0.0f, 0.0f, 0.0f
-	);
-	Mat4	projection = projectionMatrix(
-		PI / 4,
-		static_cast<float>(swapChainExtent.width)
-		/ static_cast<float>(swapChainExtent.height),
-		0.1f,
-		100.0f
-	);
-	Mat4	mvp = multiplyMatrix(projection, multiplyMatrix(view, model));
-	for (size_t i = 0; i < commandBuffers.size(); ++i) {
-		VkCommandBufferBeginInfo	beginInfo{};
+void	Program::recordCommandBuffer(uint32_t imageIndex, Mat4 const & mvp) {
+	if (vkResetCommandBuffer(commandBuffers[imageIndex], 0) != VK_SUCCESS)
+		throw std::runtime_error("Failed to reset command buffer");
 
-		beginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
-		if (vkBeginCommandBuffer(commandBuffers[i], &beginInfo)
-			!= VK_SUCCESS)
-			throw std::runtime_error("Failed to begin command buffer");
-		
-		VkClearValue				clearValues[2]{};
-		clearValues[0].color.float32[0] = 0.0f;
-		clearValues[0].color.float32[1] = 0.0f;
-		clearValues[0].color.float32[2] = 0.0f;
-		clearValues[0].color.float32[3] = 1.0f;
-		clearValues[1].depthStencil.depth = 1.0f;
-		clearValues[1].depthStencil.stencil = 0;
-		VkRenderPassBeginInfo		renderPassBeginInfo{};
+	VkCommandBufferBeginInfo	beginInfo{};
 
-		renderPassBeginInfo.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
-		renderPassBeginInfo.renderPass = renderPass;
-		renderPassBeginInfo.framebuffer = frameBuffers[i];
-		renderPassBeginInfo.renderArea.offset = {0, 0};
-		renderPassBeginInfo.renderArea.extent = swapChainExtent;
-		renderPassBeginInfo.clearValueCount = 2;
-		renderPassBeginInfo.pClearValues = clearValues;
+	beginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
+	if (vkBeginCommandBuffer(commandBuffers[imageIndex], &beginInfo)
+		!= VK_SUCCESS)
+		throw std::runtime_error("Failed to begin command buffer");
 
-		vkCmdBeginRenderPass(commandBuffers[i],
-			&renderPassBeginInfo, VK_SUBPASS_CONTENTS_INLINE);
-		vkCmdBindPipeline(commandBuffers[i],
-			VK_PIPELINE_BIND_POINT_GRAPHICS, graphicsPipeline);
-		vkCmdPushConstants(commandBuffers[i], pipelineLayout,
-			VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(Mat4), &mvp);
-		VkDeviceSize				offset = 0;
-		vkCmdBindVertexBuffers(commandBuffers[i], 0, 1, &vertexBuffer, &offset);
-		vkCmdBindIndexBuffer(commandBuffers[i], indexBuffer, 0, VK_INDEX_TYPE_UINT32);
-		vkCmdDrawIndexed(commandBuffers[i],
-			static_cast<uint32_t>(indices.size()), 1, 0, 0, 0);
+	VkClearValue				clearValues[2]{};
+	clearValues[0].color.float32[0] = 1.0f;
+	clearValues[0].color.float32[1] = 1.0f;
+	clearValues[0].color.float32[2] = 1.0f;
+	clearValues[0].color.float32[3] = 1.0f;
+	clearValues[1].depthStencil.depth = 1.0f;
+	clearValues[1].depthStencil.stencil = 0;
+	VkRenderPassBeginInfo		renderPassBeginInfo{};
 
-		vkCmdEndRenderPass(commandBuffers[i]);
-		if (vkEndCommandBuffer(commandBuffers[i]) != VK_SUCCESS)
-			throw std::runtime_error("Failed to end command buffer");
-	}
+	renderPassBeginInfo.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
+	renderPassBeginInfo.renderPass = renderPass;
+	renderPassBeginInfo.framebuffer = frameBuffers[imageIndex];
+	renderPassBeginInfo.renderArea.offset = {0, 0};
+	renderPassBeginInfo.renderArea.extent = swapChainExtent;
+	renderPassBeginInfo.clearValueCount = 2;
+	renderPassBeginInfo.pClearValues = clearValues;
+
+	vkCmdBeginRenderPass(commandBuffers[imageIndex],
+		&renderPassBeginInfo, VK_SUBPASS_CONTENTS_INLINE);
+	vkCmdBindPipeline(commandBuffers[imageIndex],
+		VK_PIPELINE_BIND_POINT_GRAPHICS, graphicsPipeline);
+	vkCmdPushConstants(commandBuffers[imageIndex], pipelineLayout,
+		VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(Mat4), &mvp);
+	VkDeviceSize				offset = 0;
+	vkCmdBindVertexBuffers(commandBuffers[imageIndex], 0, 1, &vertexBuffer, &offset);
+	vkCmdBindIndexBuffer(commandBuffers[imageIndex], indexBuffer, 0, VK_INDEX_TYPE_UINT32);
+	vkCmdDrawIndexed(commandBuffers[imageIndex],
+		static_cast<uint32_t>(indices.size()), 1, 0, 0, 0);
+
+	vkCmdEndRenderPass(commandBuffers[imageIndex]);
+	if (vkEndCommandBuffer(commandBuffers[imageIndex]) != VK_SUCCESS)
+		throw std::runtime_error("Failed to end command buffer");
 }
 
 void	Program::createRenderFinishedSemaphores() {
@@ -1332,6 +1340,7 @@ void	Program::cleanupSwapChain() {
 	frameBuffers.clear();
 	vkDestroyPipeline(device, graphicsPipeline, nullptr);
 	graphicsPipeline = VK_NULL_HANDLE;
+	vkDestroyPipelineLayout(device, pipelineLayout, nullptr);
 	vkDestroyRenderPass(device, renderPass, nullptr);
 	renderPass = VK_NULL_HANDLE;
 	for (size_t i = 0; i < depthImages.size(); ++i) {
@@ -1376,7 +1385,6 @@ void	Program::recreateSwapChain() {
 	createDepthRessources();
 	createFrameBuffers();
 	createCommandBuffers();
-	recordCommandBuffers();
 	createRenderFinishedSemaphores();
 }
 
@@ -1396,10 +1404,43 @@ void	Program::drawFrame() {
 		throw std::runtime_error("Failed to acquire a swapchain image");
 	}
 
+	if (imagesInFlight[imageIndex] != VK_NULL_HANDLE) {
+		if (vkWaitForFences(device, 1, &imagesInFlight[imageIndex],
+			VK_TRUE, UINT64_MAX)
+			!= VK_SUCCESS) {
+			throw std::runtime_error("Failed to wait for image fence");
+		}
+	}
+
+	imagesInFlight[imageIndex] = inFlightFences[currentFrame];
+
+	Mat4	model = modelMatrix(
+		translationX, translationY, translationZ,
+		rotation,
+		1.0f, 1.0f, 1.0f
+	);
+
+	Mat4	view = viewMatrix(
+		0.0f, 0.0f, 0.0f,
+		0.0f, 0.0f, 0.0f
+	);
+
+	Mat4	projection = projectionMatrix(
+		FOV,
+		static_cast<float>(swapChainExtent.width)
+		/ static_cast<float>(swapChainExtent.height),
+		0.1f,
+		100.0f
+	);
+
+	Mat4	mvp = multiplyMatrix(projection, multiplyMatrix(view, model));
+
+	recordCommandBuffer(imageIndex, mvp);
+
 	VkSubmitInfo			submitInfo{};
 	VkPipelineStageFlags	waitDstStageMask
-	= VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
-	
+		= VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+
 	submitInfo.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
 	submitInfo.waitSemaphoreCount = 1;
 	submitInfo.pWaitSemaphores = &imageAvailableSemaphores[currentFrame];
@@ -1440,4 +1481,50 @@ void	Program::drawFrame() {
 		recreateSwapChain();
 
 	currentFrame = (currentFrame + 1) % MAX_FRAMES_IN_FLIGHT;
+}
+
+void	Program::updateRotation(float deltaTime) {
+	float	deltaAngle = 1.5f * deltaTime;
+
+	if (glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS) {
+		rotation = multiplyMatrix(rotationYMatrix(-deltaAngle), rotation);
+	}
+	if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS) {
+		rotation = multiplyMatrix(rotationYMatrix(deltaAngle), rotation);
+	}
+	if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS) {
+		rotation = multiplyMatrix(rotationXMatrix(-deltaAngle), rotation);
+	}
+	if (glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS) {
+		rotation = multiplyMatrix(rotationXMatrix(deltaAngle), rotation);
+	}
+	if (glfwGetKey(window, GLFW_KEY_Q) == GLFW_PRESS) {
+		rotation = multiplyMatrix(rotationZMatrix(-deltaAngle), rotation);
+	}
+	if (glfwGetKey(window, GLFW_KEY_E) == GLFW_PRESS) {
+		rotation = multiplyMatrix(rotationZMatrix(deltaAngle), rotation);
+	}
+}
+
+void	Program::updateTranslation(float deltaTime) {
+	float	translationSpeed = 1.5f;
+
+	if (glfwGetKey(window, GLFW_KEY_K) == GLFW_PRESS) {
+		translationY -= translationSpeed * deltaTime;
+	}
+	if (glfwGetKey(window, GLFW_KEY_I) == GLFW_PRESS) {
+		translationY += translationSpeed * deltaTime;
+	}
+	if (glfwGetKey(window, GLFW_KEY_J) == GLFW_PRESS) {
+		translationX -= translationSpeed * deltaTime;
+	}
+	if (glfwGetKey(window, GLFW_KEY_L) == GLFW_PRESS) {
+		translationX += translationSpeed * deltaTime;
+	}
+	if (glfwGetKey(window, GLFW_KEY_U) == GLFW_PRESS) {
+		translationZ -= translationSpeed * deltaTime;
+	}
+	if (glfwGetKey(window, GLFW_KEY_O) == GLFW_PRESS) {
+		translationZ += translationSpeed * deltaTime;
+	}
 }

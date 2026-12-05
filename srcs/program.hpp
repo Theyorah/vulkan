@@ -1,5 +1,6 @@
 #ifndef PROGRAM
 # define PROGRAM
+# include "math.hpp"
 # include <cstdint>
 # include <vulkan/vulkan_core.h>
 # define GLFW_INCLUDE_VULKAN
@@ -59,18 +60,21 @@ private:
 	void							createCommandBuffers();
 	void							createVertexBuffer();
 	void							createIndexBuffer();
-	void							recordCommandBuffers();
+	void							recordCommandBuffer(uint32_t imageIndex,
+		Mat4 const & mvp);
 	void							createRenderFinishedSemaphores();
 	void							createSyncObjects();
 	void							cleanupSwapChain();
 	void							recreateSwapChain();
 	void							drawFrame();
+	void							updateRotation(float deltaTime);
+	void							updateTranslation(float deltaTime);
 
 	GLFWwindow *					window;
 	static int constexpr			WIDTH = 800;
 	static int constexpr			HEIGHT = 600;
 
-	static float constexpr			PI = 3.1415927f;
+	static float constexpr			FOV = 0.785398f;
 
 	static uint32_t constexpr		MAX_FRAMES_IN_FLIGHT = 2;
 
@@ -110,7 +114,12 @@ private:
 	std::vector<VkSemaphore>		imageAvailableSemaphores;
 	std::vector<VkSemaphore>		renderFinishedSemaphores;
 	std::vector<VkFence>			inFlightFences;
+	std::vector<VkFence>			imagesInFlight;
 	uint32_t						currentFrame;
+	Mat4							rotation;
+	float							translationX;
+	float							translationY;
+	float							translationZ;
 };
 
 #endif

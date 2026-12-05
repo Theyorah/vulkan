@@ -87,12 +87,10 @@ Mat4	rotationZMatrix(float angle) {
 	return (matrix);
 }
 
-Mat4	modelMatrix(float tx, float ty, float tz, float rx, float ry, float rz, float sx, float sy, float sz) {
+Mat4	modelMatrix(float tx, float ty, float tz, Mat4 rotation, float sx, float sy, float sz) {
 	Mat4	matrix{};
 
-	matrix = multiplyMatrix(rotationXMatrix(rx), scalingMatrix(sx, sy, sz));
-	matrix = multiplyMatrix(rotationYMatrix(ry), matrix);
-	matrix = multiplyMatrix(rotationZMatrix(rz), matrix);
+	matrix = multiplyMatrix(rotation, scalingMatrix(sx, sy, sz));
 	matrix = multiplyMatrix(translationMatrix(tx, ty, tz), matrix);
 
 	return (matrix);
