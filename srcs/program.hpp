@@ -2,6 +2,7 @@
 # define PROGRAM
 # include "math.hpp"
 # include <cstdint>
+# include <string>
 # include <vulkan/vulkan_core.h>
 # define GLFW_INCLUDE_VULKAN
 # include <GLFW/glfw3.h>
@@ -28,9 +29,9 @@ public:
 	};
 
 	struct	Vertex {
-		float	position[3];
-		float	color[3];
-		float	uv[2];
+		float	x, y, z;
+		float	r, g, b;
+		float	u, v;
 	};
 
 	Program();

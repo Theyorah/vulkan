@@ -1,6 +1,10 @@
 #include "program.hpp"	
+#include <cstddef>
+#include <cstdint>
+#include <sstream>
 #include <stdexcept>
 #include <cstring>
+#include <string>
 #include <vulkan/vulkan_core.h>
 #include <fstream>
 
@@ -222,25 +226,6 @@ Program::Program() {
 	vertexBufferMemory = VK_NULL_HANDLE;
 	indexBuffer = VK_NULL_HANDLE;
 	indexBufferMemory = VK_NULL_HANDLE;
-	vertices = {
-		{ -0.5f, -0.5f,  0.5f },
-		{  0.5f, -0.5f,  0.5f },
-		{  0.5f,  0.5f,  0.5f },
-		{ -0.5f,  0.5f,  0.5f },
-		{ -0.5f, -0.5f, -0.5f },
-		{  0.5f, -0.5f, -0.5f },
-		{  0.5f,  0.5f, -0.5f },
-		{ -0.5f,  0.5f, -0.5f }
-	};
-
-	indices = {
-		0, 1, 2, 2, 3, 0,
-		5, 4, 7, 7, 6, 5,
-		4, 0, 3, 3, 7, 4,
-		1, 5, 6, 6, 2, 1,
-		3, 2, 6, 6, 7, 3,
-		4, 5, 1, 1, 0, 4
-	};
 	currentFrame = 0;
 	rotation = identityMatrix();
 	translationX = 0.0f;
@@ -785,8 +770,8 @@ void	Program::createGraphicsPipeline() {
 	vertexInputAttributeDescription[1].offset = sizeof(float) * 3;
 
 	vertexInputAttributeDescription[0].binding = 0;
-	vertexInputAttributeDescription[0].location = 0;
-	vertexInputAttributeDescription[0].format = VK_FORMAT_R32G32B32_SFLOAT;
+	vertexInputAttributeDescription[0].location = 2;
+	vertexInputAttributeDescription[0].format = VK_FORMAT_R32G32_SFLOAT;
 	vertexInputAttributeDescription[0].offset = sizeof(float) * 6;
 
 	VkPipelineVertexInputStateCreateInfo	vertexInputStateCreateInfo{};
@@ -1540,16 +1525,102 @@ void	Program::updateTranslation(float deltaTime) {
 }
 
 void	Program::loadOBJ(std::string const & path) {
-	std::ifstream			file(path);
+	std::ifstream						file(path);
 
 	if (!file.is_open())
 		throw std::runtime_error("Failed to open OBJ file");
 
-	std::string				line;
+	std::vector<float>					tmpPositions;
+	std::vector<float>					tmpUVs;
+	std::string							line;
 
 	while (std::getline(file, line)) {
+		std::istringstream				stream(line);
+		std::string						type;
 
+		stream >> type;
+		if (type == "v") {
+			float	x, y, z;
+
+			if (!(stream >> x >> y >> z))
+				throw std::runtime_error("Invalid OBJ position");
+			tmpPositions.push_back(x);
+			tmpPositions.push_back(y);
+			tmpPositions.push_back(z);
+		} else if (type == "vt") {
+			float	u, v;
+
+			if (!(stream >> u >> v))
+				throw std::runtime_error("Invalid OBJ texture coordinate");
+			tmpUVs.push_back(u);
+			tmpUVs.push_back(v);
+		} else if (type == "f") {
+			std::vector<std::string>	faceVertices;
+			std::string					vertex;
+
+			while (stream >> vertex)
+				faceVertices.push_back(vertex);
+
+			if (faceVertices.size() < 3) {
+				continue ;
+			}
+
+			for (size_t i = 1; i < faceVertices.size() - 1; ++i) {
+				std::string	triangle[3] = {faceVertices[0], faceVertices[i], faceVertices[i + 1]};
+
+				for (size_t j = 0; j < 3; ++j) {
+					std::istringstream	vstream(triangle[j]);
+					std::string			pos, uv;
+
+					std::getline(vstream, pos, '/');
+					std::getline(vstream, uv, '/');
+
+					int					rawPos = std::stoi(pos);
+					if (rawPos == 0)
+						throw std::runtime_error("Invalid OBJ position Index");
+					int					posCount = static_cast<int>(tmpPositions.size() / 3);
+					int					posIndex = (rawPos > 0)
+						? (rawPos - 1) : (posCount + rawPos);
+
+					int					uvIndex = -1;
+					if (!uv.empty()) {
+						int				rawUV = std::stoi(uv);
+						if (rawUV == 0)
+							throw std::runtime_error("Invalid OBJ UV index");
+						int				uvCount = static_cast<int>(tmpUVs.size() / 2);
+						uvIndex = (rawUV > 0)
+							? (rawUV - 1) : (uvCount + rawUV);
+					}
+
+					if ((posIndex < 0 || posIndex >= static_cast<int>(tmpPositions.size() / 3))
+						|| (!uv.empty() && (uvIndex < 0
+						|| uvIndex >= static_cast<int>(tmpUVs.size() / 2))))
+						throw std::runtime_error("Invalid OBJ position or OBJ uv reference");
+
+					Vertex			vertex{};
+
+					vertex.x = tmpPositions[posIndex * 3];
+					vertex.y = tmpPositions[(posIndex * 3) + 1];
+					vertex.z = tmpPositions[(posIndex * 3) + 2];
+
+					vertex.r = 1.0f;
+					vertex.g = 1.0f;
+					vertex.b = 1.0f;
+
+					if (uvIndex >= 0) {
+						vertex.u = tmpUVs[uvIndex * 2];
+						vertex.v = tmpUVs[(uvIndex * 2) + 1];
+					} else {
+						vertex.u = 0.0f;
+						vertex.v = 0.0f;
+					}
+
+					indices.push_back(static_cast<uint32_t>(vertices.size()));
+					vertices.push_back(vertex);
+				}
+			}
+		}
 	}
-	if (!file.eof())
+	if (file.bad())
 		throw std::runtime_error("Failed to read OBJ file");
 }
