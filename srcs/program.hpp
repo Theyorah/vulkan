@@ -28,9 +28,9 @@ public:
 	};
 
 	struct	Vertex {
-		float	x;
-		float	y;
-		float	z;
+		float	position[3];
+		float	color[3];
+		float	uv[2];
 	};
 
 	Program();
@@ -69,6 +69,7 @@ private:
 	void							drawFrame();
 	void							updateRotation(float deltaTime);
 	void							updateTranslation(float deltaTime);
+	void							loadOBJ(std::string const & path);
 
 	GLFWwindow *					window;
 	static int constexpr			WIDTH = 800;

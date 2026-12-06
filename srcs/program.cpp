@@ -772,12 +772,22 @@ void	Program::createGraphicsPipeline() {
 	vertexInputBindingDescription.stride = sizeof(Vertex);
 	vertexInputBindingDescription.inputRate = VK_VERTEX_INPUT_RATE_VERTEX;
 
-	VkVertexInputAttributeDescription		vertexInputAttributeDescription{};
+	VkVertexInputAttributeDescription		vertexInputAttributeDescription[3]{};
 
-	vertexInputAttributeDescription.binding = 0;
-	vertexInputAttributeDescription.location = 0;
-	vertexInputAttributeDescription.format = VK_FORMAT_R32G32B32_SFLOAT;
-	vertexInputAttributeDescription.offset = 0;
+	vertexInputAttributeDescription[0].binding = 0;
+	vertexInputAttributeDescription[0].location = 0;
+	vertexInputAttributeDescription[0].format = VK_FORMAT_R32G32B32_SFLOAT;
+	vertexInputAttributeDescription[0].offset = 0;
+
+	vertexInputAttributeDescription[1].binding = 0;
+	vertexInputAttributeDescription[1].location = 1;
+	vertexInputAttributeDescription[1].format = VK_FORMAT_R32G32B32_SFLOAT;
+	vertexInputAttributeDescription[1].offset = sizeof(float) * 3;
+
+	vertexInputAttributeDescription[0].binding = 0;
+	vertexInputAttributeDescription[0].location = 0;
+	vertexInputAttributeDescription[0].format = VK_FORMAT_R32G32B32_SFLOAT;
+	vertexInputAttributeDescription[0].offset = sizeof(float) * 6;
 
 	VkPipelineVertexInputStateCreateInfo	vertexInputStateCreateInfo{};
 
@@ -786,9 +796,9 @@ void	Program::createGraphicsPipeline() {
 	vertexInputStateCreateInfo.vertexBindingDescriptionCount = 1;
 	vertexInputStateCreateInfo.pVertexBindingDescriptions
 		= &vertexInputBindingDescription;
-	vertexInputStateCreateInfo.vertexAttributeDescriptionCount = 1;
+	vertexInputStateCreateInfo.vertexAttributeDescriptionCount = 3;
 	vertexInputStateCreateInfo.pVertexAttributeDescriptions =
-		&vertexInputAttributeDescription;
+		vertexInputAttributeDescription;
 	
 	VkPipelineInputAssemblyStateCreateInfo	pipelineInputAssemblyStateCreateInfo{};
 
@@ -1527,4 +1537,19 @@ void	Program::updateTranslation(float deltaTime) {
 	if (glfwGetKey(window, GLFW_KEY_O) == GLFW_PRESS) {
 		translationZ += translationSpeed * deltaTime;
 	}
+}
+
+void	Program::loadOBJ(std::string const & path) {
+	std::ifstream			file(path);
+
+	if (!file.is_open())
+		throw std::runtime_error("Failed to open OBJ file");
+
+	std::string				line;
+
+	while (std::getline(file, line)) {
+
+	}
+	if (!file.eof())
+		throw std::runtime_error("Failed to read OBJ file");
 }
