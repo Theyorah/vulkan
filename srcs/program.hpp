@@ -2,7 +2,6 @@
 # define PROGRAM
 # include "math.hpp"
 # include <cstdint>
-# include <string>
 # include <vulkan/vulkan_core.h>
 # define GLFW_INCLUDE_VULKAN
 # include <GLFW/glfw3.h>
@@ -68,8 +67,8 @@ private:
 	void							cleanupSwapChain();
 	void							recreateSwapChain();
 	void							drawFrame();
-	void							updateRotation(float deltaTime);
-	void							updateTranslation(float deltaTime);
+	void							updateRotation(float speed, float deltaTime);
+	void							updateTranslation(float speed, float deltaTime);
 	void							loadOBJ(char const * path);
 
 	GLFWwindow *					window;

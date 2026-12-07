@@ -1,4 +1,5 @@
 #include "program.hpp"	
+#include <GLFW/glfw3.h>
 #include <cstddef>
 #include <cstdint>
 #include <sstream>
@@ -322,15 +323,30 @@ void	Program::mainLoop() {
 	double	currentTime;
 	double	previousTime;
 	float	deltaTime;
+	bool	rotating;
+	bool	rpress;
+	bool	rpressed;
+	float	speed;
 
 	previousTime = glfwGetTime();
+	rpressed = false;
+	rotating = true;
+	speed = 1.5f;
 	while (!glfwWindowShouldClose(window)) {
 		glfwPollEvents();
 		currentTime = glfwGetTime();
 		deltaTime = static_cast<float>(currentTime - previousTime);
 		previousTime = currentTime;
-		updateRotation(deltaTime);
-		updateTranslation(deltaTime);
+		rpress = (glfwGetKey(window, GLFW_KEY_R) == GLFW_PRESS);
+		if (rpress && !rpressed)
+			rotating = !rotating;
+		rpressed = rpress;
+		if (rotating == true) {
+			rotation = multiplyMatrix(rotationYMatrix(speed * deltaTime), rotation);
+		} else {
+			updateRotation(speed, deltaTime);
+			updateTranslation(speed, deltaTime);
+		}
 		drawFrame();
 	}
 }
@@ -1479,8 +1495,8 @@ void	Program::drawFrame() {
 	currentFrame = (currentFrame + 1) % MAX_FRAMES_IN_FLIGHT;
 }
 
-void	Program::updateRotation(float deltaTime) {
-	float	deltaAngle = 1.5f * deltaTime;
+void	Program::updateRotation(float speed, float deltaTime) {
+	float	deltaAngle = speed * deltaTime;
 
 	if (glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS) {
 		rotation = multiplyMatrix(rotationYMatrix(-deltaAngle), rotation);
@@ -1502,26 +1518,24 @@ void	Program::updateRotation(float deltaTime) {
 	}
 }
 
-void	Program::updateTranslation(float deltaTime) {
-	float	translationSpeed = 1.5f;
-
+void	Program::updateTranslation(float speed, float deltaTime) {
 	if (glfwGetKey(window, GLFW_KEY_K) == GLFW_PRESS) {
-		translationY -= translationSpeed * deltaTime;
+		translationY -= speed * deltaTime;
 	}
 	if (glfwGetKey(window, GLFW_KEY_I) == GLFW_PRESS) {
-		translationY += translationSpeed * deltaTime;
+		translationY += speed * deltaTime;
 	}
 	if (glfwGetKey(window, GLFW_KEY_J) == GLFW_PRESS) {
-		translationX -= translationSpeed * deltaTime;
+		translationX -= speed * deltaTime;
 	}
 	if (glfwGetKey(window, GLFW_KEY_L) == GLFW_PRESS) {
-		translationX += translationSpeed * deltaTime;
+		translationX += speed * deltaTime;
 	}
 	if (glfwGetKey(window, GLFW_KEY_U) == GLFW_PRESS) {
-		translationZ -= translationSpeed * deltaTime;
+		translationZ -= speed * deltaTime;
 	}
 	if (glfwGetKey(window, GLFW_KEY_O) == GLFW_PRESS) {
-		translationZ += translationSpeed * deltaTime;
+		translationZ += speed * deltaTime;
 	}
 }
 
@@ -1533,6 +1547,7 @@ void	Program::loadOBJ(char const * path) {
 
 	std::vector<float>					tmpPositions;
 	std::vector<float>					tmpUVs;
+	std::vector<bool>					vertexHasUV;
 	std::string							line;
 	size_t								triangleIndex = 0;
 
@@ -1570,7 +1585,7 @@ void	Program::loadOBJ(char const * path) {
 			for (size_t i = 1; i < faceVertices.size() - 1; ++i) {
 				std::string	triangle[3] = {faceVertices[0], faceVertices[i], faceVertices[i + 1]};
 
-				float		color = 0.1f + static_cast<float>(triangleIndex % 6) * 0.06f;
+				float		color = 0.0f + static_cast<float>(triangleIndex % 6) * 0.06f;
 				for (size_t j = 0; j < 3; ++j) {
 					std::istringstream	vstream(triangle[j]);
 					std::string			pos, uv;
@@ -1620,6 +1635,7 @@ void	Program::loadOBJ(char const * path) {
 
 					indices.push_back(static_cast<uint32_t>(vertices.size()));
 					vertices.push_back(vertex);
+					vertexHasUV.push_back(uvIndex >= 0);
 				}
 				++triangleIndex;
 			}
@@ -1651,10 +1667,28 @@ void	Program::loadOBJ(char const * path) {
 		vertex.z -= (minZ + maxZ) / 2.0f;
 	}
 
-	float	largestDimension = maxX - minX;
-	if (maxY - minY > largestDimension)
-		largestDimension = maxY - minY;
-	if (maxZ - minZ > largestDimension)
-		largestDimension = maxZ - minZ;
+	float	sizeX = maxX - minX;
+	float	sizeY = maxY - minY;
+	float	sizeZ = maxZ - minZ;
+	float	largestDimension = sizeX;
+	if (sizeY > largestDimension)
+		largestDimension = sizeY;
+	if (sizeZ > largestDimension)
+		largestDimension = sizeZ;
 	translationZ = -largestDimension * 1.5f;
+
+	for (size_t i = 0; i < vertices.size(); ++i) {
+		if (vertexHasUV[i])
+			continue ;
+		if (sizeX < sizeY && sizeX < sizeZ) {
+			vertices[i].u = (vertices[i].y + sizeY / 2.0f) / sizeY;
+			vertices[i].v = (vertices[i].z + sizeZ / 2.0f) / sizeZ;
+		} else if (sizeY < sizeZ) {
+			vertices[i].u = (vertices[i].x + sizeX / 2.0f) / sizeX;
+			vertices[i].v = (vertices[i].z + sizeZ / 2.0f) / sizeZ;
+		} else {
+			vertices[i].u = (vertices[i].x + sizeX / 2.0f) / sizeX;
+			vertices[i].v = (vertices[i].y + sizeY / 2.0f) / sizeY;
+		}
+	}
 }
