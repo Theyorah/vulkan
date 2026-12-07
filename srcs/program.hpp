@@ -37,7 +37,7 @@ public:
 	Program();
 	~Program();
 
-	void	run();
+	void	run(char const * path);
 
 private:
 
@@ -70,7 +70,7 @@ private:
 	void							drawFrame();
 	void							updateRotation(float deltaTime);
 	void							updateTranslation(float deltaTime);
-	void							loadOBJ(std::string const & path);
+	void							loadOBJ(char const * path);
 
 	GLFWwindow *					window;
 	static int constexpr			WIDTH = 800;

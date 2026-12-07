@@ -311,7 +311,8 @@ Program::~Program() {
 	glfwTerminate();
 }
 
-void	Program::run() {
+void	Program::run(char const * path) {
+	loadOBJ(path);
 	initWindow();
 	initVulkan();
 	mainLoop();
@@ -769,10 +770,10 @@ void	Program::createGraphicsPipeline() {
 	vertexInputAttributeDescription[1].format = VK_FORMAT_R32G32B32_SFLOAT;
 	vertexInputAttributeDescription[1].offset = sizeof(float) * 3;
 
-	vertexInputAttributeDescription[0].binding = 0;
-	vertexInputAttributeDescription[0].location = 2;
-	vertexInputAttributeDescription[0].format = VK_FORMAT_R32G32_SFLOAT;
-	vertexInputAttributeDescription[0].offset = sizeof(float) * 6;
+	vertexInputAttributeDescription[2].binding = 0;
+	vertexInputAttributeDescription[2].location = 2;
+	vertexInputAttributeDescription[2].format = VK_FORMAT_R32G32_SFLOAT;
+	vertexInputAttributeDescription[2].offset = sizeof(float) * 6;
 
 	VkPipelineVertexInputStateCreateInfo	vertexInputStateCreateInfo{};
 
@@ -823,7 +824,7 @@ void	Program::createGraphicsPipeline() {
 	rasterizationStateCreateInfo.depthClampEnable = VK_FALSE;
 	rasterizationStateCreateInfo.rasterizerDiscardEnable = VK_FALSE;
 	rasterizationStateCreateInfo.polygonMode = VK_POLYGON_MODE_FILL;
-	rasterizationStateCreateInfo.cullMode = VK_CULL_MODE_BACK_BIT;
+	rasterizationStateCreateInfo.cullMode = VK_CULL_MODE_NONE;
 	rasterizationStateCreateInfo.frontFace = VK_FRONT_FACE_COUNTER_CLOCKWISE;
 	rasterizationStateCreateInfo.depthBiasEnable = VK_FALSE;
 	rasterizationStateCreateInfo.depthBiasConstantFactor = 0.0f;
@@ -1250,9 +1251,9 @@ void	Program::recordCommandBuffer(uint32_t imageIndex, Mat4 const & mvp) {
 		throw std::runtime_error("Failed to begin command buffer");
 
 	VkClearValue				clearValues[2]{};
-	clearValues[0].color.float32[0] = 1.0f;
-	clearValues[0].color.float32[1] = 1.0f;
-	clearValues[0].color.float32[2] = 1.0f;
+	clearValues[0].color.float32[0] = 0.8f;
+	clearValues[0].color.float32[1] = 0.5f;
+	clearValues[0].color.float32[2] = 0.65f;
 	clearValues[0].color.float32[3] = 1.0f;
 	clearValues[1].depthStencil.depth = 1.0f;
 	clearValues[1].depthStencil.stencil = 0;
@@ -1524,7 +1525,7 @@ void	Program::updateTranslation(float deltaTime) {
 	}
 }
 
-void	Program::loadOBJ(std::string const & path) {
+void	Program::loadOBJ(char const * path) {
 	std::ifstream						file(path);
 
 	if (!file.is_open())
@@ -1533,6 +1534,7 @@ void	Program::loadOBJ(std::string const & path) {
 	std::vector<float>					tmpPositions;
 	std::vector<float>					tmpUVs;
 	std::string							line;
+	size_t								triangleIndex = 0;
 
 	while (std::getline(file, line)) {
 		std::istringstream				stream(line);
@@ -1568,6 +1570,7 @@ void	Program::loadOBJ(std::string const & path) {
 			for (size_t i = 1; i < faceVertices.size() - 1; ++i) {
 				std::string	triangle[3] = {faceVertices[0], faceVertices[i], faceVertices[i + 1]};
 
+				float		color = 0.1f + static_cast<float>(triangleIndex % 6) * 0.06f;
 				for (size_t j = 0; j < 3; ++j) {
 					std::istringstream	vstream(triangle[j]);
 					std::string			pos, uv;
@@ -1603,9 +1606,9 @@ void	Program::loadOBJ(std::string const & path) {
 					vertex.y = tmpPositions[(posIndex * 3) + 1];
 					vertex.z = tmpPositions[(posIndex * 3) + 2];
 
-					vertex.r = 1.0f;
-					vertex.g = 1.0f;
-					vertex.b = 1.0f;
+					vertex.r = color;
+					vertex.g = color;
+					vertex.b = color;
 
 					if (uvIndex >= 0) {
 						vertex.u = tmpUVs[uvIndex * 2];
@@ -1618,9 +1621,40 @@ void	Program::loadOBJ(std::string const & path) {
 					indices.push_back(static_cast<uint32_t>(vertices.size()));
 					vertices.push_back(vertex);
 				}
+				++triangleIndex;
 			}
 		}
 	}
 	if (file.bad())
 		throw std::runtime_error("Failed to read OBJ file");
+	if (vertices.empty())
+		throw std::runtime_error("OBJ contains no geometry");
+	float	minX = vertices[0].x;
+	float	maxX = vertices[0].x;
+	float	minY = vertices[0].y;
+	float	maxY = vertices[0].y;
+	float	minZ = vertices[0].z;
+	float	maxZ = vertices[0].z;
+
+	for (size_t i = 1; i < vertices.size(); ++i) {
+		if (vertices[i].x < minX) minX = vertices[i].x;
+		if (vertices[i].x > maxX) maxX = vertices[i].x;
+		if (vertices[i].y < minY) minY = vertices[i].y;
+		if (vertices[i].y > maxY) maxY = vertices[i].y;
+		if (vertices[i].z < minZ) minZ = vertices[i].z;
+		if (vertices[i].z > maxZ) maxZ = vertices[i].z;
+	}
+
+	for (Vertex & vertex : vertices) {
+		vertex.x -= (minX + maxX) / 2.0f;
+		vertex.y -= (minY + maxY) / 2.0f;
+		vertex.z -= (minZ + maxZ) / 2.0f;
+	}
+
+	float	largestDimension = maxX - minX;
+	if (maxY - minY > largestDimension)
+		largestDimension = maxY - minY;
+	if (maxZ - minZ > largestDimension)
+		largestDimension = maxZ - minZ;
+	translationZ = -largestDimension * 1.5f;
 }

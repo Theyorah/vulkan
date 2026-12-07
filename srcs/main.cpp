@@ -6,13 +6,11 @@
 int main(int argc, char ** argv) {
 
     try {
-		if (argc == 2) {
-
-		} else {
+		if (argc != 2) {
 			throw std::runtime_error("Must give one obj file");
 		}
         Program program;
-        program.run();
+        program.run(argv[1]);
     } catch (std::exception const & e) {
         std::cerr << e.what() << std::endl;
         return (EXIT_FAILURE);
