@@ -2,6 +2,7 @@
 # define PROGRAM
 # include "math.hpp"
 # include <cstdint>
+#include <sys/types.h>
 # include <vulkan/vulkan_core.h>
 # define GLFW_INCLUDE_VULKAN
 # include <GLFW/glfw3.h>
@@ -31,6 +32,12 @@ public:
 		float	x, y, z;
 		float	r, g, b;
 		float	u, v;
+	};
+
+	struct	ImageData {
+		uint32_t				width;
+		uint32_t				height;
+		std::vector<uint8_t>	pixels;
 	};
 
 	Program();
@@ -70,6 +77,7 @@ private:
 	void							updateRotation(float speed, float deltaTime);
 	void							updateTranslation(float speed, float deltaTime);
 	void							loadOBJ(char const * path);
+	ImageData						loadBMP(char const * path);
 
 	GLFWwindow *					window;
 	static int constexpr			WIDTH = 800;

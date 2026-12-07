@@ -1540,20 +1540,20 @@ void	Program::updateTranslation(float speed, float deltaTime) {
 }
 
 void	Program::loadOBJ(char const * path) {
-	std::ifstream						file(path);
+	std::ifstream	file(path);
 
 	if (!file.is_open())
 		throw std::runtime_error("Failed to open OBJ file");
 
-	std::vector<float>					tmpPositions;
-	std::vector<float>					tmpUVs;
-	std::vector<bool>					vertexHasUV;
-	std::string							line;
-	size_t								triangleIndex = 0;
+	std::vector<float>	tmpPositions;
+	std::vector<float>	tmpUVs;
+	std::vector<bool>	vertexHasUV;
+	std::string			line;
+	size_t				triangleIndex = 0;
 
 	while (std::getline(file, line)) {
-		std::istringstream				stream(line);
-		std::string						type;
+		std::istringstream	stream(line);
+		std::string			type;
 
 		stream >> type;
 		if (type == "v") {
@@ -1584,8 +1584,8 @@ void	Program::loadOBJ(char const * path) {
 
 			for (size_t i = 1; i < faceVertices.size() - 1; ++i) {
 				std::string	triangle[3] = {faceVertices[0], faceVertices[i], faceVertices[i + 1]};
-
 				float		color = 0.0f + static_cast<float>(triangleIndex % 6) * 0.06f;
+
 				for (size_t j = 0; j < 3; ++j) {
 					std::istringstream	vstream(triangle[j]);
 					std::string			pos, uv;
@@ -1691,4 +1691,53 @@ void	Program::loadOBJ(char const * path) {
 			vertices[i].v = (vertices[i].y + sizeY / 2.0f) / sizeY;
 		}
 	}
+}
+
+static uint16_t	read16bits(char const * bytes) {
+	uint16_t	b0 = static_cast<uint8_t>(bytes[0]);
+	uint16_t	b1 = static_cast<uint8_t>(bytes[1]);
+	return (b0 | b1 << 8);
+}
+
+static uint32_t	read32bits(char const * bytes) {
+	uint32_t	b0 = static_cast<uint8_t>(bytes[0]);
+	uint32_t	b1 = static_cast<uint8_t>(bytes[1]);
+	uint32_t	b2 = static_cast<uint8_t>(bytes[2]);
+	uint32_t	b3 = static_cast<uint8_t>(bytes[3]);
+	return (b0 | b1 << 8 | b2 << 16 | b3 << 24);
+}
+
+Program::ImageData	Program::loadBMP(char const * path) {
+	std::ifstream	file(path, std::ios::binary);
+
+	if (!file.is_open())
+		throw std::runtime_error("Failed to open BMP file");
+
+	char	fileHeader[14];
+
+	if (!file.read(fileHeader, 14))
+		throw std::runtime_error("Failed to read BMP file header");
+
+	if (fileHeader[0] != 'B' || fileHeader[1] != 'M')
+		throw std::runtime_error("Invalid BMP file");
+
+	uint32_t	offset = read32bits(&fileHeader[10]);
+
+	char	dibHeader[40];
+
+	if (!file.read(dibHeader, 40))
+		throw std::runtime_error("Failed to read BMP DIB header");
+
+	uint32_t	dibSize = read32bits(&dibHeader[0]);
+	int32_t		width = static_cast<int32_t>(read32bits(&dibHeader[4]));
+	int32_t		height = static_cast<int32_t>(read32bits(&dibHeader[8]));
+	uint16_t	planes = read16bits(&dibHeader[12]);
+	uint16_t	bitsPerPixel = read16bits(&dibHeader[14]);
+	uint32_t	compression = read32bits(&dibHeader[16]);
+
+	if (dibSize != 40 || width <= 0 || height == 0
+		|| planes != 1 || bitsPerPixel != 24 || compression != 0)
+		throw std::runtime_error("Unsupported BMP format");
+
+	return ;
 }
