@@ -77,7 +77,11 @@ private:
 	void							updateRotation(float speed, float deltaTime);
 	void							updateTranslation(float speed, float deltaTime);
 	void							loadOBJ(char const * path);
-	ImageData						loadBMP(char const * path);
+	void							loadBMP(char const * path);
+	void							createTextureImage();
+	VkCommandBuffer					Program::beginSingleTimeCommands();
+	void							Program::endSingleTimeCommands(
+		VkCommandBuffer commandBuffer);
 
 	GLFWwindow *					window;
 	static int constexpr			WIDTH = 800;
@@ -129,6 +133,11 @@ private:
 	float							translationX;
 	float							translationY;
 	float							translationZ;
+	ImageData						texture;
+	VkImage							textureImage;
+	VkDeviceMemory					textureImageMemory;
+	VkImage							textureImageView;
+	VkSampler						textureSampler;
 };
 
 #endif

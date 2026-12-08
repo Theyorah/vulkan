@@ -313,6 +313,7 @@ Program::~Program() {
 }
 
 void	Program::run(char const * path) {
+	loadBMP("image.bmp");
 	loadOBJ(path);
 	initWindow();
 	initVulkan();
@@ -1707,7 +1708,7 @@ static uint32_t	read32bits(char const * bytes) {
 	return (b0 | b1 << 8 | b2 << 16 | b3 << 24);
 }
 
-Program::ImageData	Program::loadBMP(char const * path) {
+void	Program::loadBMP(char const * path) {
 	std::ifstream	file(path, std::ios::binary);
 
 	if (!file.is_open())
@@ -1736,8 +1737,94 @@ Program::ImageData	Program::loadBMP(char const * path) {
 	uint32_t	compression = read32bits(&dibHeader[16]);
 
 	if (dibSize != 40 || width <= 0 || height == 0
-		|| planes != 1 || bitsPerPixel != 24 || compression != 0)
+		|| planes != 1 || (bitsPerPixel != 24 && bitsPerPixel != 32)
+		|| compression != 0)
 		throw std::runtime_error("Unsupported BMP format");
 
-	return ;
+	if (offset < 54)
+		throw std::runtime_error("Invalid BMP pixel offset");
+
+	size_t	bytesPerPixel = bitsPerPixel / 8;
+	size_t	rowBytes = static_cast<size_t>(width) * bytesPerPixel;
+	size_t	rowStride = ((rowBytes + 3) / 4) * 4;
+
+	if (height == -2147483648)
+		throw std::runtime_error("Invalid BMP height");
+
+	texture.width = static_cast<uint32_t>(width);
+	texture.height = static_cast<uint32_t>(height < 0 ? -height : height);
+	texture.pixels.resize(static_cast<size_t>(width) * height * 3);
+
+	file.seekg(offset, std::ios::beg);
+
+	if (!file)
+		throw std::runtime_error("Failed to seek to BMP pixel data");
+
+	std::vector<uint8_t>	row(rowStride);
+	for (uint32_t y = 0; y < texture.height; ++y) {
+		if (!file.read(reinterpret_cast<char *>(row.data()),
+			static_cast<std::streamsize>(rowStride)))
+			throw std::runtime_error("Failed to read BMP pixel data");
+		uint32_t	destinationY = (height > 0) ? texture.height - 1 - y : y;
+		for (uint32_t x = 0; x < texture.width; ++x) {
+			size_t	sourceIndex = static_cast<size_t>(x) * bytesPerPixel;
+			size_t	destinationIndex
+				= (static_cast<size_t>(destinationY) * texture.width + x) * 3;
+			
+			texture.pixels[destinationIndex] = row[sourceIndex + 2];
+			texture.pixels[destinationIndex + 1] = row[sourceIndex + 1];
+			texture.pixels[destinationIndex + 2] = row[sourceIndex];
+		}
+	}
+}
+
+void	Program::createTextureImage() {
+	size_t					pixeLCount
+		= static_cast<size_t>(texture.width) * texture.height;
+	std::vector<uint8_t>	rgbaPixels(pixeLCount * 4);
+	for (size_t i = 0; i < pixeLCount; ++i) {
+		rgbaPixels[i * 4] = texture.pixels[i * 3];
+		rgbaPixels[i * 4 + 1] = texture.pixels[i * 3 + 1];
+		rgbaPixels[i * 4 + 2] = texture.pixels[i * 3 + 2];
+		rgbaPixels[i * 4 + 3] = 255;
+	}
+
+	VkDeviceSize	imageSize = static_cast<VkDeviceSize>(rgbaPixels.size());
+	VkBuffer		
+}
+
+VkCommandBuffer	Program::beginSingleTimeCommands() {
+	VkCommandBufferAllocateInfo	allocateInfo{};
+
+	allocateInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
+	allocateInfo.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
+	allocateInfo.commandPool = commandPool;
+	allocateInfo.commandBufferCount = 1;
+
+	VkCommandBuffer	commandBuffer;
+	vkAllocateCommandBuffers(device, &allocateInfo, &commandBuffer);
+
+	VkCommandBufferBeginInfo	beginInfo{};
+
+	beginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
+	beginInfo.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
+
+	vkBeginCommandBuffer(commandBuffer, &beginInfo);
+
+	return (commandBuffer);
+}
+
+void	Program::endSingleTimeCommands(VkCommandBuffer commandBuffer) {
+	vkEndCommandBuffer(commandBuffer);
+
+	VkSubmitInfo	submitInfo{};
+
+	submitInfo.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
+	submitInfo.commandBufferCount = 1;
+	submitInfo.pCommandBuffers = &commandBuffer;
+
+	vkQueueSubmit(graphicsQueue, 1, &submitInfo, VK_NULL_HANDLE);
+	vkQueueWaitIdle(graphicsQueue);
+
+	vkFreeCommandBuffers(device, commandPool, 1, &commandBuffer);
 }
